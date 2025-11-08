@@ -11,14 +11,16 @@ import {
 import { ChatBubbleLeftIcon, ListBulletIcon, UserGroupIcon } from '@heroicons/react/24/outline'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
+import { useFeatureAccess } from '@/hooks/useFeatureAccess'
 
 export function SidebarHead() {
   const { state } = useSidebar()
   const pathname = usePathname()
   const router = useRouter()
+  const { canAccessGenerateTable } = useFeatureAccess()
   const isCopilot = pathname.includes('/copilot')
   const isSavedLists = pathname.includes('/saved-lists')
-  const isTables = pathname.includes('/tables')
+  const isGenerateTable = pathname.includes('/generate-table')
 
   return (
     <div className="bg-background hover:bg-transparent">
@@ -62,21 +64,23 @@ export function SidebarHead() {
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
-        <SidebarMenu>
-          <SidebarMenuItem key="tables">
-            <SidebarMenuButton
-              asChild
-              tooltip=""
-              isActive={isTables}
-              onClick={() => router.push('/tables')}
-            >
-              <div className="flex items-center cursor-pointer">
-                <UserGroupIcon className="size-5" />
-                <span className="mb-0.5">Tables</span>
-              </div>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
+        {canAccessGenerateTable && (
+          <SidebarMenu>
+            <SidebarMenuItem key="generate-table">
+              <SidebarMenuButton
+                asChild
+                tooltip=""
+                isActive={isGenerateTable}
+                onClick={() => router.push('/generate-table')}
+              >
+                <div className="flex items-center cursor-pointer">
+                  <UserGroupIcon className="size-5" />
+                  <span className="mb-0.5">Generate Table</span>
+                </div>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        )}
       </div>
     </div>
   )
