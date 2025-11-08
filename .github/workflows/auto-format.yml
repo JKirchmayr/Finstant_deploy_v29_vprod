@@ -1,0 +1,56 @@
+name: Auto Format Code
+
+on:
+  push:
+    branches:
+      - '**' # Trigger on push to any branch
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    
+    # Skip if commit message contains [skip format] or is already a format commit
+    if: "!contains(github.event.head_commit.message, '[skip format]') && !contains(github.event.head_commit.message, 'chore: auto-format code')"
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          # Use a PAT or default token with write permissions
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check if formatting is needed
+        id: format-check
+        run: |
+          if npm run format:check; then
+            echo "needs_format=false" >> $GITHUB_OUTPUT
+            echo "✅ Code is already formatted"
+          else
+            echo "needs_format=true" >> $GITHUB_OUTPUT
+            echo "📝 Code needs formatting"
+          fi
+        continue-on-error: true
+
+      - name: Format code
+        if: steps.format-check.outputs.needs_format == 'true'
+        run: npm run format
+
+      - name: Commit formatted code
+        if: steps.format-check.outputs.needs_format == 'true'
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          git add -A
+          git commit -m "chore: auto-format code [skip ci]" || echo "No changes to commit"
+          git push
+
