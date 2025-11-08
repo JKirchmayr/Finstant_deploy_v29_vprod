@@ -18,7 +18,7 @@ export function SidebarHead() {
   const router = useRouter()
   const isCopilot = pathname.includes('/copilot')
   const isSavedLists = pathname.includes('/saved-lists')
-  const isNetworking = pathname.includes('/networking')
+  const isTables = pathname.includes('/tables')
 
   return (
     <div className="bg-background hover:bg-transparent">
@@ -63,16 +63,16 @@ export function SidebarHead() {
           </SidebarMenuItem>
         </SidebarMenu>
         <SidebarMenu>
-          <SidebarMenuItem key="networking">
+          <SidebarMenuItem key="tables">
             <SidebarMenuButton
               asChild
               tooltip=""
-              isActive={isNetworking}
-              onClick={() => router.push('/networking')}
+              isActive={isTables}
+              onClick={() => router.push('/tables')}
             >
               <div className="flex items-center cursor-pointer">
                 <UserGroupIcon className="size-5" />
-                <span className="mb-0.5">Networking</span>
+                <span className="mb-0.5">Tables</span>
               </div>
             </SidebarMenuButton>
           </SidebarMenuItem>
