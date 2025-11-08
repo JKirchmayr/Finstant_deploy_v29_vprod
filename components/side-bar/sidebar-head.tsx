@@ -8,7 +8,7 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from '@/components/ui/sidebar'
-import { ChatBubbleLeftIcon, ListBulletIcon } from '@heroicons/react/24/outline'
+import { ChatBubbleLeftIcon, ListBulletIcon, UserGroupIcon } from '@heroicons/react/24/outline'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 
@@ -18,6 +18,7 @@ export function SidebarHead() {
   const router = useRouter()
   const isCopilot = pathname.includes('/copilot')
   const isSavedLists = pathname.includes('/saved-lists')
+  const isTables = pathname.includes('/tables')
 
   return (
     <div className="bg-background hover:bg-transparent">
@@ -57,6 +58,21 @@ export function SidebarHead() {
               <div className="flex items-center cursor-pointer">
                 <ListBulletIcon className="size-5" />
                 <span className="mb-0.5">Saved Lists</span>
+              </div>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+        <SidebarMenu>
+          <SidebarMenuItem key="tables">
+            <SidebarMenuButton
+              asChild
+              tooltip=""
+              isActive={isTables}
+              onClick={() => router.push('/tables')}
+            >
+              <div className="flex items-center cursor-pointer">
+                <UserGroupIcon className="size-5" />
+                <span className="mb-0.5">Tables</span>
               </div>
             </SidebarMenuButton>
           </SidebarMenuItem>
