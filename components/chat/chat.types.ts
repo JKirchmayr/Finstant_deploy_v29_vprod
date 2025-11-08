@@ -38,6 +38,7 @@ export type Message = {
   data?: any
   sources?: Source[]
   createdAt?: Date
+  loading?: boolean
 }
 
 export type EntityData = {
@@ -61,8 +62,26 @@ export interface Reference {
 }
 
 export interface Evaluation {
+  references: any
   CRITERION: string
   REASONING: string
   SATISFIED: 'yes' | 'no'
   REFERENCES: Reference[]
+}
+
+export type TabType = 'Investors' | 'Companies'
+
+export type SchemaColumnType = {
+  column_id: string
+  key: string
+  column_name: string
+  data_type: string
+  column_position: number
+  default_visible: boolean
+  source: string
+  metadata: {
+    sortable: boolean
+    filterable: boolean
+    icon: string
+  }
 }

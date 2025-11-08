@@ -1,50 +1,35 @@
 import { create } from 'zustand'
+import { persist } from 'zustand/middleware'
 import { v4 as uuidv4 } from 'uuid'
-import { EntityData, Message, Role, Source } from '@/components/chat/chat.types'
-import { type } from 'os'
+import { EntityData, Message, Source, TabType } from '@/components/chat/chat.types'
+
+type ColumnType = any
 
 type ChatStore = {
   messages: Message[]
   input: string
   isStreaming: boolean
+  setMessages: (messages: Message[]) => void
   setIsStreaming: (isStreaming: boolean) => void
   setInput: (input: string) => void
-  markdown: string
-  setMarkdown: (markdown: string) => void
-  markdownSources: Source[]
-  setMarkdownSources: (sources: Source[]) => void
-  isCanvasOpen: boolean
-  setIsCanvasOpen: (isCanvasOpen: boolean) => void
-  isListPanelOpen: boolean
-  setIsListPanelOpen: (isListOpen: boolean) => void
-  sourcesOpen: boolean
-  setSourcesOpen: (sourcesOpen: boolean) => void
-  activeProfile: {
-    name: string | null
-    type: 'company' | 'investor' | 'list' | null | 'transaction' | 'people'
-    website: string | null
-    logo: string | null
-    city: string | null
-    country: string | null
-  }
-  setActiveProfile: (
-    name: string | null,
-    type: 'company' | 'investor' | 'transaction' | 'people',
-    website: string | null,
-    logo: string | null,
-    city: string | null,
-    country: string | null
-  ) => void
+  setActiveListItemCount: (count: number) => void
   isSearching: 'idle' | 'web' | 'searching' | 'streaming'
   setIsSearching: (isWebSearching: 'idle' | 'web' | 'searching' | 'streaming') => void
-
-  deleteRows: (rowsToDelete: any[]) => void
+  deleteRows: (rowsToDelete: string[]) => void
   activeListMessageId: string | null
   activeList: {
     title: string
     type: 'company' | 'investor' | 'transaction' | 'people'
+    columns: ColumnType[]
+    isLoading?: boolean
   }
-  setActiveList: (title: string, type: 'company' | 'investor' | 'transaction' | 'people') => void
+  setActiveList: (
+    title: string,
+    type: 'company' | 'investor' | 'transaction' | 'people',
+    columns: ColumnType[],
+    isLoading?: boolean
+  ) => void
+  clearActiveList: () => void
   activeListData: string[]
   setActiveListData: (data: string[]) => void
   activeListItemCount: number
@@ -53,27 +38,23 @@ type ChatStore = {
     title: string,
     data: string[],
     itemCount: number,
-    type: 'company' | 'investor' | 'transaction' | 'people'
+    type: 'company' | 'investor' | 'transaction' | 'people',
+    columns: ColumnType[],
+    isLoading?: boolean
   ) => void
   closeListPanel: () => void
   streamListData: (data: string[]) => void
-  listProfileData: null
+  listProfileData: any | null
   setListProfileData: (data: any) => void
   isListProfileOpen: boolean
   setIsListProfileOpen: (isListProfileOpen: boolean) => void
-  //new for
   isCompanyPopupOpen: boolean
   popupCompany: EntityData | null
   openListItemPopup: (company: EntityData) => void
   closeCompanyPopup: () => void
   isCopilotOpen: boolean
   setIsCopilotOpen: (isCopilotOpen: boolean) => void
-
-  append: ({
-    id,
-    role,
-    content,
-  }: {
+  append: (args: {
     id?: string
     role: Message['role']
     content: string
@@ -82,32 +63,36 @@ type ChatStore = {
     createdAt?: any
   }) => void
   updateMessage: (id: string, content: string, sources: Source[]) => void
-  updateListData: (id: string, data: any) => void
+  updateListData: (id: string, list: any, columns: any) => void
   clearMessages: () => void
   inlineCards: Message[]
   isReading: boolean
   setIsReading: (isReading: boolean) => void
+  activeTab: TabType
+  setActiveTab: (activeTab: TabType) => void
 }
 
-export const useChatStore = create<ChatStore>((set, get) => ({
+export const useChatStore = create<ChatStore>()((set, get) => ({
   messages: [],
-  markdown: '',
-  markdownSources: [],
-  isCanvasOpen: false,
   isSearching: 'idle',
   isStreaming: false,
-  isListPanelOpen: false,
   listProfileData: null,
   isCompanyPopupOpen: false,
   popupCompany: null,
   activeList: {
     title: '',
     type: 'company',
+    columns: [],
+    isLoading: false,
   },
   activeListData: [],
   activeListItemCount: 0,
   isCopilotOpen: true,
   isReading: false,
+  activeTab: 'Companies',
+  setActiveTab: activeTab => set({ activeTab }),
+  setMessages: messages => set({ messages }),
+  setActiveListItemCount: count => set({ activeListItemCount: count }),
   setIsReading: isReading => set({ isReading }),
   setIsCopilotOpen: isCopilotOpen => set({ isCopilotOpen }),
   openListItemPopup: company =>
@@ -121,48 +106,38 @@ export const useChatStore = create<ChatStore>((set, get) => ({
       popupCompany: null,
     }),
   setListProfileData: data => set({ listProfileData: data }),
-  setActiveList: (title, type) => set({ activeList: { title, type } }),
+  setActiveList: (title, type, columns, isLoading = false) =>
+    set({ activeList: { title, type, columns, isLoading } }),
+  clearActiveList: () =>
+    set({
+      activeList: { title: '', type: 'company', columns: [], isLoading: false },
+      activeListData: [],
+      activeListItemCount: 0,
+      activeListMessageId: null,
+    }),
   isListProfileOpen: false,
   setIsListProfileOpen: isListProfileOpen => set({ isListProfileOpen }),
   setActiveListData: data => set({ activeListData: data }),
   setIsStreaming: isStreaming => set({ isStreaming }),
-  setMarkdownSources: sources => set({ markdownSources: sources }),
-  setMarkdown: markdown => set({ markdown }),
-  activeProfile: {
-    name: null,
-    type: null,
-    website: null,
-    logo: null,
-    city: null,
-    country: null,
-  },
-  setActiveProfile: (name, type, website, logo, city, country) =>
-    set({ activeProfile: { name, type, website, logo, city, country } }),
+
   setIsSearching: isSearching => set({ isSearching }),
-  setIsCanvasOpen: isCanvasOpen =>
-    set(state => ({
-      isCanvasOpen: isCanvasOpen,
-      isListPanelOpen: isCanvasOpen ? false : state.isListPanelOpen,
-    })),
-  setIsListPanelOpen: open => set({ isListPanelOpen: open }),
-  sourcesOpen: false,
-  setSourcesOpen: sourcesOpen => set({ sourcesOpen }),
   input: '',
   setInput: input => set({ input }),
+
   append: ({ id = uuidv4(), role, content, data, createdAt = new Date() }) =>
     set(state => ({
       messages: [...state.messages, { id, role, content, createdAt, data }],
     })),
-  updateMessage: (id: string, content: string, sources: Source[]) =>
+  updateMessage: (id, content, sources) =>
     set(state => ({
       messages: state.messages.map(message =>
         message.id === id ? { ...message, content, sources } : message
       ),
     })),
-  updateListData: (id: string, list: any) =>
+  updateListData: (id, list, columns) =>
     set(state => ({
       messages: state.messages.map(message =>
-        message.id === id ? { ...message, data: { ...message.data, list } } : message
+        message.id === id ? { ...message, data: { ...message.data, list, columns } } : message
       ),
     })),
   clearMessages: () => set({ messages: [] }),
@@ -170,45 +145,34 @@ export const useChatStore = create<ChatStore>((set, get) => ({
     return get().messages.filter(message => message.role === 'inline_card')
   },
   activeListMessageId: null,
-  openListPanel: (id, title, data, itemCount, type) =>
+  openListPanel: (id, title, data, itemCount, type, columns, isLoading = false) =>
     set({
       activeListMessageId: id,
-      activeList: {
-        title,
-        type,
-      },
+      activeList: { title, type, columns, isLoading: isLoading || false },
       activeListData: data,
       activeListItemCount: itemCount,
-      isListPanelOpen: true,
-      isCanvasOpen: false,
       isCompanyPopupOpen: false,
     }),
   streamListData: data => set({ activeListData: data }),
-
   closeListPanel: () =>
     set({
-      isListPanelOpen: false,
       isCompanyPopupOpen: false,
       activeListData: [],
-      activeList: {
-        title: '',
-        type: 'company',
-      },
+      activeList: { title: '', type: 'company', columns: [], isLoading: false },
       activeListItemCount: 0,
       activeListMessageId: null,
     }),
-  deleteRows: rowsToDelete =>
+  deleteRows: rowsIdsToDelete =>
     set(state => {
-      const namesToDelete = new Set(rowsToDelete.map((row: any) => row.item_id))
+      const idsToDelete = new Set(rowsIdsToDelete)
       const updatedActiveList = state.activeListData.filter(
-        (row: any) => !namesToDelete.has(row?.item_id)
+        (row: any) => !idsToDelete.has(row?.item_id || row?.ITEM_ID)
       )
       const updatedMessages = state.messages.map(message => {
         if (message.id === state.activeListMessageId) {
           const updatedInternalList = message.data.list.filter(
-            (item: any) => !namesToDelete.has(item.item_id)
+            (item: any) => !idsToDelete.has(item.item_id || item.ITEM_ID)
           )
-
           return { ...message, data: { ...message.data, list: updatedInternalList } }
         }
         return message

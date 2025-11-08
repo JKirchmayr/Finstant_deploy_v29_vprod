@@ -151,6 +151,23 @@
   --shadow-2xl: var(--shadow-2xl);
 }
 
+/* Custom animations */
+@keyframes fadeInSlideDown {
+  0% {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0px);
+  }
+}
+
+/* Animation utility classes */
+.animate-fade-in-slide-down {
+  animation: fadeInSlideDown 400ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
 /* Sidebar expand-on-hover transitions */
 .group-data-[collapsible='expand-on-hover'] * {
   transition-property: all;
@@ -178,8 +195,7 @@
 }
 
 /* Ensure proper spacing when collapsed */
-.group-data-[state='collapsed'].group-data-[collapsible='expand-on-hover']
-  [data-slot='sidebar-menu-button'] {
+.group-data-[state='collapsed'].group-data-[collapsible='expand-on-hover'] [data-slot='sidebar-menu-button'] {
   justify-content: center;
 }
 
@@ -187,6 +203,7 @@
   * {
     @apply border-border outline-ring/50;
   }
+
   body {
     @apply bg-background text-foreground;
   }
@@ -194,6 +211,11 @@
 
 body {
   font-size: 14px;
+}
+
+html,
+body {
+  overscroll-behavior-x: none;
 }
 
 .btn {
@@ -205,6 +227,7 @@ body {
 }
 
 .streamdown {
+
   h1,
   h2,
   h3,
@@ -213,27 +236,25 @@ body {
   h6 {
     @apply text-lg font-medium mt-3;
   }
+
   code {
     @apply bg-muted-foreground/20 cursor-pointer py-0 text-xs font-medium;
   }
+
   img {
     @apply rounded-md shadow-md;
   }
+
   /* 
   h2:nth-of-type(1) {
     @apply text-left mt-6;
   }
-  
+
   p:nth-of-type(1) {
     @apply float-left mr-4;
   } */
 }
 
-.noscroll::-webkit-scrollbar {
-  width: 0; /* Remove scrollbar space */
-  background: transparent; /* Optional: just make scrollbar invisible */
-  height: 0;
-}
 /* *::-webkit-scrollbar {
   width: 1; 
   background: transparent; 
@@ -264,12 +285,15 @@ body {
   0% {
     box-shadow: -38px -12px, -14px 0, 14px 0, 38px 0;
   }
+
   33% {
     box-shadow: -38px 0px, -14px -12px, 14px 0, 38px 0;
   }
+
   66% {
     box-shadow: -38px 0px, -14px 0, 14px -12px, 38px 0;
   }
+
   100% {
     box-shadow: -38px 0, -14px 0, 14px 0, 38px -12px;
   }
@@ -303,49 +327,67 @@ body {
     background-position: 0% 50%, 50% 50%, 100% 100%;
   }
 }
+
 .range-slider {
   height: 4px !important;
 }
+
 .range-slider .range-slider__thumb {
   width: 15px !important;
   height: 15px !important;
   background: rgb(0, 0, 0) !important;
 }
+
 .range-slider .range-slider__range {
   background: black !important;
 }
 
-.custom-scrollbar-hide::-webkit-scrollbar {
-  display: none;
+.noscroll {
+  /* Firefox + old Edge */
+  scrollbar-width: none !important;
+  /* Firefox */
+  -ms-overflow-style: none !important;
+  /* IE/Edge Legacy */
 }
 
-/* Hide scrollbar for IE, Edge and Firefox */
-.custom-scrollbar-hide {
-  -ms-overflow-style: none; /* IE and Edge */
-  scrollbar-width: none; /* Firefox */
+/* Target the scroller itself and any descendant scrollers */
+.noscroll::-webkit-scrollbar,
+.noscroll *::-webkit-scrollbar {
+  width: 0 !important;
+  height: 0 !important;
+  display: none !important;
+  /* Chrome/Safari */
 }
-/* Custom thin scrollbar styles */
-.thin-scroll {
+
+.noscroll::-webkit-scrollbar-thumb,
+.noscroll *::-webkit-scrollbar-thumb,
+.noscroll::-webkit-scrollbar-track,
+.noscroll *::-webkit-scrollbar-track {
+  background: transparent !important;
+  border: none !important;
+}
+
+* {
   scrollbar-width: thin;
   scrollbar-color: #888 transparent;
 }
 
-.thin-scroll::-webkit-scrollbar {
+*::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
-.thin-scroll::-webkit-scrollbar-track {
+*::-webkit-scrollbar-track {
   background: transparent;
 }
 
-.thin-scroll::-webkit-scrollbar-thumb {
+*::-webkit-scrollbar-thumb {
   background: var(--accent-foreground);
   border-radius: 3px;
   opacity: 0.5;
 }
 
-.thin-scroll::-webkit-scrollbar-thumb:hover {
+*::-webkit-scrollbar-thumb:hover {
   background: var(--accent-foreground);
   opacity: 0.6;
 }

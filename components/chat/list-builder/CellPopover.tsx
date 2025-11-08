@@ -1,0 +1,257 @@
+'use client'
+
+import React from 'react'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { cn } from '@/lib/utils'
+import Link from 'next/link'
+import { ExternalLink, Globe } from 'lucide-react'
+import Image from 'next/image'
+
+interface CellPopoverProps {
+  trigger: React.ReactNode
+  children: React.ReactNode
+  triggerClassName?: string
+  contentClassName?: string
+  side?: 'top' | 'right' | 'bottom' | 'left'
+  align?: 'start' | 'center' | 'end'
+  matchWidth?: boolean
+  contentProps?: React.ComponentProps<typeof PopoverContent>
+}
+
+export function CellPopover({
+  trigger,
+  children,
+  triggerClassName,
+  contentClassName,
+  side = 'right',
+  align = 'start',
+  matchWidth = true,
+  contentProps,
+}: CellPopoverProps) {
+  const [popoverWidth, setPopoverWidth] = React.useState(0)
+  const triggerRef = React.useRef<HTMLDivElement>(null)
+
+  const handleOpenChange = (open: boolean) => {
+    if (open && triggerRef.current && matchWidth) {
+      setPopoverWidth(triggerRef.current.getBoundingClientRect().width)
+    }
+  }
+
+  return (
+    <Popover onOpenChange={handleOpenChange}>
+      <PopoverTrigger asChild>
+        <div ref={triggerRef} className={cn('cursor-pointer', triggerClassName)}>
+          {trigger}
+        </div>
+      </PopoverTrigger>
+      <PopoverContent
+        side={side}
+        align={align}
+        style={matchWidth && popoverWidth > 0 ? { width: `${popoverWidth}px` } : undefined}
+        className={cn(
+          'min-w-sm break-words max-h-56 overflow-y-auto thin-scrollbar border border-border shadow-[0_10px_30px_-5px_rgba(0,0,0,0.11)] text-xs rounded-sm bg-accent p-1 whitespace-pre-wrap',
+          contentClassName
+        )}
+        {...contentProps}
+      >
+        {children}
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+interface SourceInfoPopoverProps {
+  trigger: React.ReactNode
+  sources: Array<{
+    reasoning?: string
+    snippet?: string
+    url?: string
+  }>
+  triggerClassName?: string
+  ensureProtocol?: (url?: string) => string | undefined
+}
+
+export function SourceInfoPopover({
+  trigger,
+  sources,
+  triggerClassName,
+  ensureProtocol,
+}: SourceInfoPopoverProps) {
+  const defaultEnsureProtocol = (url?: string) => {
+    if (!url) return undefined
+    const u = url.trim()
+    return u.startsWith('http') ? u : `https://${u}`
+  }
+
+  const ensureProtocolFn = ensureProtocol || defaultEnsureProtocol
+
+  const getDomain = (url?: string) => {
+    if (!url) return ''
+    try {
+      const urlObj = new URL(ensureProtocolFn(url) || url)
+      return urlObj.hostname.replace('www.', '')
+    } catch {
+      return url
+    }
+  }
+
+  return (
+    <CellPopover trigger={trigger} triggerClassName={triggerClassName} contentClassName="max-w-sm">
+      {sources.map((source, index: number) => (
+        <div className="space-y-2 p-2 rounded-sm bg-background" key={index}>
+          {source.url && (
+            <p className="p-1.5 rounded-sm bg-accent">
+              <Link
+                href={ensureProtocolFn(source.url) || '#'}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs text-blue-600 hover:underline flex items-center gap-1 break-all "
+              >
+                <Globe className="size-3 mt-0.5" /> {source.url}
+              </Link>
+            </p>
+          )}
+          {source.reasoning && (
+            <div className="">
+              <p className="font-semibold text-xs mb-1">Reasoning:</p>
+              <p className="text-xs">{source.reasoning}</p>
+            </div>
+          )}
+        </div>
+      ))}
+    </CellPopover>
+  )
+}
+
+interface DescriptionPopoverProps {
+  description: string
+  triggerClassName?: string
+  textClassName?: string
+  textStyle?: React.CSSProperties
+  name?: string
+}
+
+export function DescriptionPopover({
+  description,
+  triggerClassName,
+  textClassName,
+  textStyle,
+  name,
+}: DescriptionPopoverProps) {
+  return (
+    <CellPopover
+      trigger={
+        <div className={cn('whitespace-pre-line align-top block', textClassName)} style={textStyle}>
+          {description}
+        </div>
+      }
+      triggerClassName={triggerClassName}
+    >
+      {name && <p className="font-semibold text-xs mb-1 p-1.5 rounded-sm bg-background">{name}</p>}
+      <div className="bg-background p-2 rounded-sm">
+        <p className="font-semibold text-xs mb-1">Description:</p>
+        <p className="text-xs">{description}</p>
+      </div>
+    </CellPopover>
+  )
+}
+
+interface CardPopoverProps {
+  trigger: React.ReactNode
+  children: React.ReactNode
+  triggerClassName?: string
+  contentClassName?: string
+  side?: 'top' | 'right' | 'bottom' | 'left'
+  align?: 'start' | 'center' | 'end'
+  matchWidth?: boolean
+  contentProps?: React.ComponentProps<typeof PopoverContent>
+}
+
+const cards = [
+  {
+    card_type: 'contact',
+    logo: 'https://via.placeholder.com/24',
+    title: 'Max Mustermann',
+    subtitle: 'Managing Partner',
+    link: 'max@mustermann.com',
+  },
+  {
+    card_type: 'contact',
+    logo: 'https://via.placeholder.com/24',
+    title: 'Max Musterma',
+    subtitle: 'Managing Partner',
+    link: 'max@mustermann.com',
+  },
+]
+const getAvatar = (name: string) => {
+  return `https://ui-avatars.com/api/?name=${name.replace(
+    ' ',
+    '+'
+  )}&background=random&color=fff&size=64`
+}
+
+const ensureProtocol = (url?: string) => {
+  if (!url) return undefined
+  const u = url.trim()
+  return u.startsWith('http') ? u : `https://${u}`
+}
+
+export function CardPopover({
+  trigger,
+  children,
+  triggerClassName,
+  contentClassName,
+  contentProps,
+}: CardPopoverProps) {
+  return (
+    <CellPopover
+      trigger={trigger}
+      triggerClassName={triggerClassName}
+      contentClassName={cn('max-w-xs p-1.5', contentClassName)}
+    >
+      <div className="p-2 bg-background rounded-sm">
+        <h4 className="font-semibold text-xs text-muted-foreground pb-2">Contacts:</h4>
+        <div className="flex flex-col gap-1.5 max-h-60 overflow-y-auto">
+          {cards.map((card, index) => {
+            const fallbackUrl = getAvatar(card.title)
+            const linkIsEmail = card.link.includes('@')
+
+            return (
+              <div
+                key={index}
+                className="p-2 rounded-md flex items-center gap-2.5 border border-border transition-colors hover:bg-accent"
+              >
+                <Image
+                  src={card.logo || fallbackUrl}
+                  alt={card.title}
+                  width={32}
+                  height={32}
+                  className="rounded-full object-cover flex-shrink-0"
+                  unoptimized
+                  onError={e => {
+                    ;(e.currentTarget as HTMLImageElement).src = fallbackUrl
+                  }}
+                />
+
+                <div className="space-y-0 leading-tight">
+                  <p className="font-semibold text-sm">{card.title}</p>
+                  <p className="text-xs text-muted-foreground">{card.subtitle}</p>
+
+                  <a
+                    href={linkIsEmail ? `mailto:${card.link}` : ensureProtocol(card.link)}
+                    target={linkIsEmail ? undefined : '_blank'}
+                    rel={linkIsEmail ? undefined : 'noopener noreferrer'}
+                    className="text-xs text-blue-600 hover:underline break-all"
+                    onClick={e => e.stopPropagation()}
+                  >
+                    {card.link}
+                  </a>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      </div>
+    </CellPopover>
+  )
+}

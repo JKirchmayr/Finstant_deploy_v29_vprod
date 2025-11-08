@@ -13,17 +13,15 @@ import {
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/hooks/useAuth'
 import { createClient } from '@/lib/supabase/client'
-import { useRouter } from 'next/navigation'
+import { useParams, usePathname, useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { useAuthStore } from '@/store/authStore'
-import { useFileStore } from '@/store/useCompanyProfile'
-import { InlineCard } from './chat/InlineCard'
 import { useChatStore } from '@/store/chatStore'
 import { InlineListCard } from './chat/InlineListCard'
-import { Source } from './chat/chat.types'
 import { SidebarTrigger } from '@/components/ui/sidebar'
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
 import { useIsMobile } from '@/hooks/use-mobile'
+import { useMessageInteractions } from '@/hooks/useMessageInteractions'
 
 // Files dropdown component
 const FilesDropdown = () => {
@@ -32,17 +30,26 @@ const FilesDropdown = () => {
     messages,
     isStreaming,
     openListPanel,
-    setIsCanvasOpen,
     closeListPanel,
-    setMarkdownSources,
-    setSourcesOpen,
     closeCompanyPopup,
     setIsCopilotOpen,
   } = useChatStore()
   const isMobile = useIsMobile()
+  const params = useParams()
+  const sessionIdFromUrl = params.id?.toString() ?? ''
+  const { user } = useAuth()
+
+  const { handleListCardClick, loadingMessageId } = useMessageInteractions({
+    messages,
+    sessionId: sessionIdFromUrl,
+    userId: user?.user_id ?? '',
+  })
   const inlineCards =
     messages.filter(m => m.role === 'inline_card' || m.role === 'inline_list_card').reverse() || []
   // console.log(inlineCards)
+
+  const pathname = usePathname()
+
   return (
     <div className="relative">
       <Popover open={isOpen} onOpenChange={setIsOpen}>
@@ -84,45 +91,26 @@ const FilesDropdown = () => {
             {/* 5. Dynamic Content Area */}
             <div className="flex-1 p-2 overflow-y-auto space-y-2" onClick={() => setIsOpen(false)}>
               {inlineCards.length > 0 ? (
-                inlineCards.map((card, index) =>
-                  card.role === 'inline_card' ? (
-                    <InlineCard
-                      key={card.id || index}
-                      name={card.data?.name}
-                      city={card.data?.city}
-                      country={card.data?.country}
-                      website={card.data?.website}
-                      logo={card.data?.logo || ''}
-                      type={card.data?.type}
-                      content={card.content}
-                      isStreaming={isStreaming}
-                      onClick={() => {
-                        setMarkdownSources((card?.sources || []) as unknown as Source[])
-                        closeListPanel()
-                        closeCompanyPopup()
-                        setIsCanvasOpen(true)
-                        setIsCopilotOpen(true)
-                      }}
-                    />
-                  ) : (
-                    <InlineListCard
-                      key={card.id || index}
-                      title={card.data?.profile?.title}
-                      itemCount={card.data?.profile?.estimated_list_item_count}
-                      isStreaming={isStreaming}
-                      onClick={() => {
-                        openListPanel(
-                          card.id,
-                          card.data?.profile?.title,
-                          card.data?.list || [],
-                          card.data?.profile?.estimated_list_item_count,
-                          card.data?.profile?.type
-                        )
-                        setSourcesOpen(false)
-                      }}
-                    />
-                  )
-                )
+                inlineCards.map((m, index) => (
+                  <InlineListCard
+                    key={index}
+                    title={m.data?.profile?.title || m?.data?.title}
+                    itemCount={
+                      m.data?.profile?.estimated_list_item_count || m?.data?.estimated_list_count
+                    }
+                    isLoading={m.loading || (m as any).message_id === loadingMessageId}
+                    onClick={() => {
+                      handleListCardClick(
+                        m.id,
+                        m.data,
+                        m.data?.profile?.type || m?.data?.type,
+                        (m as any).list_id ?? '',
+                        (m as any)?.message_id || ''
+                      )
+                    }}
+                    isStreaming={isStreaming}
+                  />
+                ))
               ) : (
                 <div className="flex items-center justify-center h-full text-center text-sm text-gray-500">
                   <p>No files generated in this session.</p>
@@ -218,15 +206,19 @@ const UserAvatar = () => {
 }
 
 // Main navbar component
-export const TopNavbar = () => {
+export const TopNavbar = ({ children }: { children?: React.ReactNode }) => {
+  const pathname = usePathname()
+  const showFolder = pathname.includes('copilot') || pathname.includes('session')
+
   return (
     <div className="h-12 border-b border-gray-200 bg-white flex items-center  px-4">
-      <div className="md:hidden">
-        <SidebarTrigger />
+      <div className="flex gap-2">
+        <SidebarTrigger className="md:hidden" />
+        {children}
       </div>
 
       <div className="flex items-center gap-4 ml-auto">
-        <FilesDropdown />
+        {showFolder && <FilesDropdown />}
         <UserAvatar />
       </div>
     </div>

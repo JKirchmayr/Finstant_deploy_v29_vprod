@@ -1,31 +1,28 @@
 'use client'
 
-import React, { useMemo } from 'react'
-import { useChatStore } from '@/store/chatStore'
+import React from 'react'
 import { motion } from 'framer-motion'
-import { ColumnDef } from '@tanstack/react-table'
-import { AddColumnProvider } from '@/context/newColumn'
-import ChatDataTable from './ChatDataTable'
-import { generateColumns } from './columns' // UPDATE: Only import generateColumns
-import { useIsMobile } from '@/hooks/use-mobile'
+import ListPanel from './ListPanel'
+import { PanelLeftCloseIcon, PanelLeftOpenIcon, Table2Icon } from 'lucide-react'
 
-interface ListBuilderProps {
-  listData: any[]
-  title: string
-  type: 'company' | 'investor' | 'transaction' | 'people'
-}
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { Button } from '@/components/ui/button'
+import { useChatStore } from '@/store/chatStore'
+import MatrixDataTable from './MatrixDataTable'
+import { AddColumnSheet } from './AddColumnSheet'
+import { EntityPopup } from './EntityDetails'
 
-export default function ListBuilder({ listData, title, type }: ListBuilderProps) {
-  const isMobile = useIsMobile()
-  const { isStreaming, isCopilotOpen } = useChatStore()
-  //console.log(listData)
+export default function ListBuilder() {
+  const { isCopilotOpen, setIsCopilotOpen, activeListData, activeList } = useChatStore()
+  const toggleChatPanel = () => {
+    setIsCopilotOpen(!isCopilotOpen)
+  }
 
-  const columns = () => generateColumns(listData, type)
-
+  // console.log({ activeList, activeListData })
   return (
     <motion.div
-      className="absolute right-0 top-0 z-30 flex h-full w-full flex-col border-l bg-background md:relative md:w-[65%]"
-      style={{ width: isMobile ? '100%' : !isCopilotOpen ? '100%' : '65%' }}
+      className="absolute right-0 top-0 z-30 flex h-full w-full flex-col border-l bg-background md:relative "
+      // style={{ width: isMobile ? '100%' : !isCopilotOpen ? '100%' : '65%' }}
       initial={{ opacity: 0, x: 0 }}
       animate={{ opacity: 1 }}
       exit={{ x: '100%' }}
@@ -33,17 +30,34 @@ export default function ListBuilder({ listData, title, type }: ListBuilderProps)
       // exit={{ opacity: 0, width: 0 }}
       // transition={{ duration: 0.1 }}
     >
-      <div className="flex-1 overflow-auto pt-3 pb-0 pl-0 pr-0">
-        <AddColumnProvider>
-          <ChatDataTable
-            data={listData}
-            columns={columns()}
-            isLoading={isStreaming && listData.length === 0}
-            titleName={title}
-            defaultPinnedColumns={['select', 'rowNumber', 'NAME']}
-          />
-        </AddColumnProvider>
+      <div className="flex items-center justify-start">
+        <Tooltip>
+          <TooltipTrigger asChild className="hidden md:block">
+            <Button
+              variant="secondary"
+              size="icon"
+              className="rounded-none flex justify-center items-center [&_svg]:mx-auto border border-border border-t-0 border-l-0"
+              onClick={toggleChatPanel}
+              // disabled={isStreaming}
+            >
+              {isCopilotOpen ? (
+                <PanelLeftCloseIcon className="stroke-[1.8px]" />
+              ) : (
+                <PanelLeftOpenIcon className="stroke-[1.8px]" />
+              )}
+            </Button>
+          </TooltipTrigger>
+          {/* <TooltipContent side="left" align="center">
+            <p>{!isCopilotOpen ? 'Open Chat Panel' : 'Expand List Panel'}</p>
+          </TooltipContent> */}
+        </Tooltip>
+        <p className="font-medium mb-0 pl-2 flex items-center gap-1 px-4">
+          <Table2Icon className="size-4 stroke-[1.8px]" />
+          <span>{activeList.title || 'Top 10 ai companies in usa in 2025'}</span>
+        </p>
       </div>
+      <ListPanel listData={activeListData} title={activeList.title} type={activeList.type} />
+      <AddColumnSheet />
     </motion.div>
   )
 }

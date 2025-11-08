@@ -1,25 +1,21 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import { cn } from '../../lib/utils'
 import { Markdown } from '../markdown'
-import { InlineCard } from './InlineCard'
 import TypingDots from '../TypingDots'
-import { useFileStore } from '@/store/useCompanyProfile'
-import { Message, Source } from './chat.types'
+import { Message } from './chat.types'
 import { InlineListCard } from './InlineListCard'
 import { useChatStore } from '@/store/chatStore'
 import { GlobeAltIcon } from '@heroicons/react/24/outline'
 import { Loader2 } from 'lucide-react'
+import { useParams } from 'next/navigation'
+import { useMessageInteractions } from '@/hooks/useMessageInteractions'
 
 type MessagesProps = {
   messages: Message[]
   isStreaming: boolean
   streamingMessage: string | null
   endRef: React.RefObject<HTMLDivElement>
-  onListCardClick: (
-    id: string,
-    data: any,
-    type: 'company' | 'investor' | 'transaction' | 'people'
-  ) => void
+  userId: string
 }
 
 export const Messages = ({
@@ -27,12 +23,22 @@ export const Messages = ({
   isStreaming,
   streamingMessage,
   endRef,
-  onListCardClick,
+  userId,
 }: MessagesProps) => {
-  const { isSearching, setMarkdownSources, closeListPanel, setIsCanvasOpen } = useChatStore()
-  // console.log(messages)
+  const { isSearching } = useChatStore()
+  const params = useParams()
+  const sessionIdFromUrl = params.id?.toString() ?? ''
+
+  const { handleListCardClick, loadingMessageId } = useMessageInteractions({
+    messages,
+    sessionId: sessionIdFromUrl,
+    userId,
+  })
+
+  //console.log({ messages })
+
   return (
-    <div className={cn('overflow-y-auto px-2 pt-4 space-y-2 noscroll flex-1 min-h-0')}>
+    <div className={cn('overflow-y-auto px-2 pt-4 space-y-2 relative noscroll flex-1 min-h-0')}>
       {messages.map((m, i) => {
         const isUser = m.role === 'user'
         const isInlineCard = m.role === 'inline_card'
@@ -42,41 +48,36 @@ export const Messages = ({
         return (
           <div
             key={i}
-            className={cn('flex', {
+            className={cn('flex ', {
               'justify-end': isUser,
               'justify-start': !isUser,
             })}
           >
             <div
-              className={cn('max-w-full text-sm leading-relaxed px-1 py-1 rounded-md', {
-                'ml-auto bg-secondary/40 border font-normal px-4 py-1 rounded-md max-w-xs  ':
+              className={cn('max-w-auto text-sm leading-relaxed px-1 py-1 rounded-md', {
+                'ml-auto bg-secondary/40 border sticky top-0 z-30 font-normal px-4 py-1 rounded-md max-w-sm  ':
                   isUser,
-                'text-gray-800 mr-auto border-none rounded-md': !isUser,
+                'text-gray-800 border-none rounded-md ': !isUser,
               })}
             >
               {isChatMessage && <Markdown>{m.content}</Markdown>}
-              {isInlineCard && (
-                <InlineCard
-                  name={m.data.name}
-                  city={m.data.city}
-                  country={m.data.country}
-                  content={m.content}
-                  website={m.data.website}
-                  logo={m.data.logo}
-                  type={m.data.type}
-                  onClick={() => {
-                    setMarkdownSources((m.sources || []) as unknown as Source[])
-                    closeListPanel()
-                    setIsCanvasOpen(true)
-                  }}
-                  isStreaming={isStreaming}
-                />
-              )}
+
               {isInlineListCard && (
                 <InlineListCard
-                  title={m.data.profile.title}
-                  itemCount={m.data.profile.estimated_list_item_count}
-                  onClick={() => onListCardClick(m.id, m.data, m.data.profile.type)}
+                  title={m.data?.profile?.title || m?.data?.title}
+                  itemCount={
+                    m.data?.profile?.estimated_list_item_count || m?.data?.estimated_list_count
+                  }
+                  isLoading={m.loading || (m as any).message_id === loadingMessageId}
+                  onClick={() => {
+                    handleListCardClick(
+                      m.id || '',
+                      m.data,
+                      m.data?.profile?.type || m?.data?.type,
+                      (m as any).list_id ?? '',
+                      (m as any)?.message_id || ''
+                    )
+                  }}
                   isStreaming={isStreaming}
                 />
               )}

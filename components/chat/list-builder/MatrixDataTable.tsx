@@ -1,6 +1,13 @@
 'use client'
 
-import React, { CSSProperties, useCallback, useEffect, useRef, useState } from 'react'
+import React, {
+  CSSProperties,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import * as XLSX from 'xlsx'
 import {
   Column,
@@ -14,7 +21,7 @@ import {
   getSortedRowModel,
   useReactTable,
 } from '@tanstack/react-table'
-import { ArrowLeft, ChevronLeft, ChevronRight, Download, Trash, X } from 'lucide-react'
+import { Download, ListChecks, Maximize2, Minimize2, Plus, Trash } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
 import {
@@ -28,25 +35,26 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import Image from 'next/image'
 import { toast } from 'sonner'
-import { Tooltip, TooltipContent, TooltipTrigger } from '../../ui/tooltip'
 import { useChatStore } from '@/store/chatStore'
-import { ChevronDoubleLeftIcon, ChevronDoubleRightIcon } from '@heroicons/react/24/outline'
 import { useIsMobile } from '@/hooks/use-mobile'
+import { AddToListDialog, CreateNewListDialog } from './ListDialogs'
+import { useDeleteSessionListItems } from '@/queries/sessions'
+import { cn } from '@/lib/utils'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { TableRowsIcon } from '@/components/icons/table-icon'
+import { useAuthStore } from '@/store/authStore'
+import { RowHeightValue } from '@/types/data-grid'
+import { useTableMatrix } from '../TableMatrixContext'
+import { getLineCount, getRowHeightValue } from '@/utils/table'
 
 interface IChatDataTableProps<T extends any> {
   data: T[]
   columns: ColumnDef<T>[]
   isLoading: boolean
-  loadMoreData?: () => void
-  hasMoreData?: boolean
-  paginationOption?: boolean
-  filterBy?: string
   defaultPinnedColumns?: string[]
-  topbarClass?: string
-  noSearch?: boolean
-  titleName: string
-  noHeader?: boolean
-  addColumn?: boolean
+  initialColumnVisibility?: VisibilityState
+  rowHeight: RowHeightValue
+  setRowHeight: (height: RowHeightValue) => void
 }
 
 // Helper function to compute pinning styles for columns
@@ -61,22 +69,25 @@ const getPinningStyles = <T,>(column: Column<T>): CSSProperties => {
   }
 }
 
-const ChatDataTable = <T extends any>({
+const MatrixDataTable = <T extends any>({
   data,
   columns,
   isLoading,
-  noHeader = false,
-  titleName,
-  addColumn = true,
   defaultPinnedColumns,
+  initialColumnVisibility,
+  rowHeight,
+  setRowHeight,
 }: IChatDataTableProps<T>) => {
   const [sorting, setSorting] = useState<SortingState>([])
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([])
-  const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({})
+  const [columnVisibility, setColumnVisibility] = useState<VisibilityState>(
+    initialColumnVisibility || {}
+  )
   const [rowSelection, setRowSelection] = useState({})
   const isMobile = useIsMobile()
   const tableRef = useRef<HTMLDivElement>(null)
   const [isScrolledX, setIsScrolledX] = useState(false)
+  const { user } = useAuthStore()
 
   const table = useReactTable({
     data,
@@ -100,14 +111,15 @@ const ChatDataTable = <T extends any>({
         left: isMobile ? [] : defaultPinnedColumns,
         right: [],
       },
+      columnVisibility: initialColumnVisibility,
     },
     onStateChange: state => {
       setRowSelection([])
       // Reset scroll position when column state changes
-      if (tableRef.current) {
-        tableRef.current.scrollLeft = 0
-        setIsScrolledX(false)
-      }
+      // if (tableRef.current) {
+      //   tableRef.current.scrollLeft = 0
+      //   setIsScrolledX(false)
+      // }
     },
   })
 
@@ -117,6 +129,18 @@ const ChatDataTable = <T extends any>({
       right: [],
     })
   }, [isMobile, table, defaultPinnedColumns])
+
+  useEffect(() => {
+    if (initialColumnVisibility) {
+      setColumnVisibility(initialColumnVisibility)
+    }
+  }, [initialColumnVisibility])
+
+  // useEffect(() => {
+  //   if (data.length > 0) {
+  //     setSorting([])
+  //   }
+  // }, [data])
 
   useEffect(() => {
     const checkScroll = () => {
@@ -135,19 +159,7 @@ const ChatDataTable = <T extends any>({
     }
   }, [])
 
-  const {
-    isStreaming,
-    deleteRows,
-    activeListItemCount,
-    setIsCopilotOpen,
-    isCopilotOpen,
-    closeCompanyPopup,
-    closeListPanel,
-  } = useChatStore()
-
-  const toggleChatPanel = () => {
-    setIsCopilotOpen(!isCopilotOpen)
-  }
+  const { isStreaming, deleteRows, activeListItemCount } = useChatStore()
 
   const exportToCSV = (data: any[], filename = 'export.csv') => {
     if (!data.length) return
@@ -199,114 +211,172 @@ const ChatDataTable = <T extends any>({
     format === 'csv' ? exportToCSV(exportData, filename) : exportToExcel(exportData, filename)
   }
 
+  const { mutate: deleteRowItems, isPending } = useDeleteSessionListItems()
+
   const handleDeleteSelected = () => {
     if (selectedRows.length === 0) {
       toast.warning('No data selected, Please select data to Delete')
       return
     }
-
-    deleteRows(selectedRows)
-    toast.success('Data Deleted Successfully')
+    console.log({ selectedRows })
+    const selectedRowsIds = selectedRows.map(row => (row as any).ITEM_ID)
+    console.log({ selectedRowsIds })
+    deleteRows(selectedRowsIds)
+    deleteRowItems(
+      {
+        sessionId: (selectedRows[0] as any)?.SESSION_ID || (selectedRows[0] as any)?.session_id,
+        webset_id: (selectedRows[0] as any)?.WEBSET_ID || (selectedRows[0] as any)?.webset_id,
+        item_ids: selectedRows.map(row => (row as any).ITEM_ID || (row as any).item_id),
+        userId: user?.user_id || '',
+      },
+      {
+        onSuccess: () => {
+          toast.success('Data Deleted Successfully')
+        },
+        onError: () => {
+          toast.error('Failed to delete data')
+        },
+      }
+    )
   }
+
+  const rowDisabled = selectedRows?.length <= 0 || isStreaming
+  const tableBodyRef = useRef<HTMLTableSectionElement>(null)
 
   return (
     <div className="w-full flex h-full flex-col gap-3">
-      {!noHeader && (
-        <div className="">
-          <div className="pb-1 pt-0 pl-2 pr-2 flex justify-between items-center ">
-            <div className="flex gap-2 items-center">
-              <Tooltip>
-                <TooltipTrigger asChild className="hidden md:block">
-                  <Button
-                    variant="secondary"
-                    size="xs"
-                    onClick={toggleChatPanel}
-                    disabled={isStreaming}
-                  >
-                    {isCopilotOpen ? <ChevronLeft className="" /> : <ChevronRight className="" />}
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="left" align="center">
-                  <p>{!isCopilotOpen ? 'Open Chat Panel' : 'Expand List Panel'}</p>
-                </TooltipContent>
-              </Tooltip>
-              <p className="text-base font-medium mb-0">{titleName}</p>
-            </div>
-            <div className="flex gap-2 items-center">
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="secondary"
-                    size="xs"
-                    disabled={isMobile ? false : isStreaming}
-                    onClick={() => {
-                      if (!isCopilotOpen) {
-                        setIsCopilotOpen(true)
-                      }
-                      closeListPanel()
-                    }}
-                  >
-                    <X className="" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="left" align="center">
-                  <p>Close This Panel</p>
-                </TooltipContent>
-              </Tooltip>
-            </div>
-          </div>
-          <div className="pt-1 pb-0 pr-2 pl-2">
-            <div className="flex justify-between items-center">
-              <div className="flex gap-2 shrink-0 min-h-[28px] items-center">
-                {selectedRows?.length > 0 && (
-                  <Button
-                    variant="secondary"
-                    size="xs"
-                    disabled={isStreaming}
-                    className="h-7 hover:bg-gray-300"
-                    onClick={handleDeleteSelected}
-                  >
-                    Delete <Trash className="size-4 ml-1" />
-                  </Button>
-                )}
-              </div>
-              <div className="flex gap-2 items-center pr-0">
+      <div className="">
+        <div className="pt-2 pb-0 pr-2 pl-2">
+          <div
+            className={cn(
+              'flex justify-between items-center gap-2 overflow-hidden transition-transform duration-300'
+            )}
+          >
+            <div className="flex gap-2 shrink-0 min-h-[28px] items-center">
+              {!rowDisabled && (
                 <Button
                   variant="secondary"
                   size="xs"
-                  className="h-7 py-1 text-xs hover:bg-gray-300"
-                  onClick={() => handleExport('excel')}
-                  disabled={isStreaming}
+                  className="h-7 hover:bg-gray-300 gap-0.5 "
+                  onClick={handleDeleteSelected}
                 >
-                  Download <Download className="size-4 " />
+                  Delete <Trash className="size-4 ml-1" />
                 </Button>
+              )}
+              {!rowDisabled && (
+                <AddToListDialog
+                  initialSelected={selectedRows.map(item => ({
+                    NAME: (item as any)?.NAME || (item as any)?.TARGET_NAME,
+                    ITEM_ID: (item as any)?.ITEM_ID,
+                    LOGO: (item as any).LOGO || (item as any)?.PROFILE_PIC_URL || '',
+                  }))}
+                  onConfirm={() => setRowSelection([])}
+                >
+                  <Button
+                    variant="secondary"
+                    size="xs"
+                    disabled={rowDisabled}
+                    className="h-7 hover:bg-gray-300"
+                  >
+                    Add to list <ListChecks />
+                  </Button>
+                </AddToListDialog>
+              )}
+            </div>
+            <div className="flex gap-2 items-center pr-0">
+              <div className="hidden sm:flex gap-2">
+                <ToggleGroup
+                  type="single"
+                  variant="default"
+                  value={rowHeight || 'short'}
+                  onValueChange={value => {
+                    if (!value) return
+                    setRowHeight(value as RowHeightValue)
+                  }}
+                  className="flex border rounded-md"
+                >
+                  <ToggleGroupItem
+                    value="short"
+                    className="flex items-center gap-2 px-2 py-1 h-7 cursor-pointer bg-accent data-[state=on]:bg-background"
+                    title="Collapse all rows"
+                  >
+                    <TableRowsIcon rows={3} size={20} />
+                  </ToggleGroupItem>
+
+                  <ToggleGroupItem
+                    value="extra-tall"
+                    className="flex items-center gap-2 px-2 py-1 h-7 cursor-pointer bg-accent data-[state=on]:bg-background"
+                    title="Expand all rows"
+                  >
+                    <TableRowsIcon rows={2} size={20} />
+                  </ToggleGroupItem>
+                </ToggleGroup>
               </div>
+              {!rowDisabled && (
+                <CreateNewListDialog
+                  initialSelected={selectedRows.map(item => ({
+                    NAME: (item as any)?.NAME || (item as any)?.TARGET_NAME,
+                    ITEM_ID: (item as any)?.ITEM_ID,
+                    LOGO: (item as any).LOGO || (item as any)?.PROFILE_PIC_URL || '',
+                  }))}
+                  onConfirm={() => setRowSelection([])}
+                >
+                  <Button
+                    variant="secondary"
+                    size="xs"
+                    disabled={rowDisabled}
+                    className="h-7 hover:bg-gray-300 gap-1"
+
+                    // onClick={handleDeleteSelected}
+                  >
+                    Create List <Plus />
+                  </Button>
+                </CreateNewListDialog>
+              )}
+              <Button
+                variant="secondary"
+                size="xs"
+                className="h-7 py-1 text-xs hover:bg-gray-300"
+                onClick={() => handleExport('excel')}
+                disabled={isStreaming}
+              >
+                <span className="hidden sm:block">Download</span> <Download className="size-4 " />
+              </Button>
             </div>
           </div>
         </div>
-      )}
+      </div>
+
       <div
-        className="flex flex-col w-full bg-white overflow-auto overflow-x-auto thin-scroll border-t border-gray-300"
+        className="flex flex-col w-full bg-white border border-l-0 overflow-x-auto"
         ref={tableRef}
       >
         <Table
-          className="!w-full bg-background [&_td]:border-border table-fixed border-separate border-spacing-0 [&_tfoot_td]:border-t [&_tr]:border-none [&_tr:not(:last-child)_td]:border-b [&_thead]:border-b-0"
+          className="w-auto bg-background [&_td]:border-border table-fixed border-separate border-spacing-0 [&_tfoot_td]:border-t [&_tr]:border-none [&_tr:not(:last-child)_td]:border-b [&_thead]:border-b-0 [&_th]:px-4 [&_td]:pl-4 [&_th:has([role=checkbox])]:pr-0 [&_td:first-child]:!px-4 [&_th:first-child]:!px-4"
           style={{ width: table.getTotalSize() }}
         >
-          <TableHeader className="bg-white text-[13px] h-8 sticky top-0 z-10">
+          <TableHeader className="bg-white text-[13px] h-8 sticky top-0 z-10 border-b border-gray-300">
             {table.getHeaderGroups().map(headerGroup => (
-              <TableRow key={headerGroup.id} className="bg-muted/50">
-                {headerGroup.headers.map(header => {
+              <TableRow key={headerGroup.id} className="bg-muted/50 border-b-0">
+                {headerGroup.headers.map((header, headerIndex) => {
                   const { column } = header
                   const isPinned = column.getIsPinned()
                   const isLastLeftPinned = isPinned === 'left' && column.getIsLastColumn('left')
                   const isFirstRightPinned =
                     isPinned === 'right' && column.getIsFirstColumn('right')
+                  const isLastVisibleHeader =
+                    headerIndex === headerGroup.headers.length - 1 && !isPinned
+                  const canResize = header.column.getCanResize()
 
                   return (
                     <TableHead
                       key={header.id}
-                      className="text-foreground/70 group border-b relative h-10 truncate data-pinned:bg-background px-4 text-left"
+                      className={cn(
+                        'text-foreground/70 group [&[data-pinned][data-last-col]]:border-border border-b border-gray-300 bg-muted/90 relative h-10 truncate data-pinned:backdrop-blur-xs [&:not([data-pinned]):has(+[data-pinned])_div.cursor-col-resize:last-child]:opacity-0 [&[data-last-col=left]_div.cursor-col-resize:last-child]:opacity-0 [&[data-pinned=left][data-last-col=left]]:border-r [&[data-pinned=right]:last-child_div.cursor-col-resize:last-child]:opacity-0 [&[data-pinned=right][data-last-col=right]]:border-l-0',
+                        {
+                          'border-r border-gray-300': !isLastVisibleHeader || isPinned || canResize,
+                        }
+                      )}
                       colSpan={header.colSpan}
                       style={{ ...getPinningStyles(column) }}
                       data-pinned={isPinned || undefined}
@@ -314,12 +384,13 @@ const ChatDataTable = <T extends any>({
                         isLastLeftPinned ? 'left' : isFirstRightPinned ? 'right' : undefined
                       }
                     >
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center justify-between gap-2">
                         <span className="truncate w-full flex">
                           {header.isPlaceholder
                             ? null
                             : flexRender(header.column.columnDef.header, header.getContext())}
                         </span>
+
                         {header.column.getCanResize() && (
                           <div
                             {...{
@@ -327,7 +398,7 @@ const ChatDataTable = <T extends any>({
                               onMouseDown: header.getResizeHandler(),
                               onTouchStart: header.getResizeHandler(),
                               className:
-                                'absolute top-0 h-full w-4 cursor-col-resize user-select-none touch-none -right-2 z-10 flex justify-center before:absolute before:w-px before:inset-y-0 before:bg-border before:-translate-x-px',
+                                'absolute top-0 hover:border-r right-0 h-full w-4 cursor-col-resize user-select-none touch-none z-10 flex justify-center pointer-events-auto',
                             }}
                           />
                         )}
@@ -338,8 +409,8 @@ const ChatDataTable = <T extends any>({
               </TableRow>
             ))}
           </TableHeader>
-          <TableBody className="max-h-[400px] overflow-auto">
-            {isLoading && !data.length ? (
+          <TableBody className=" max-h-[400px] overflow-auto" ref={tableBodyRef}>
+            {isLoading ? (
               [...Array(activeListItemCount || 5)].map((_, i) => (
                 <TableRow key={i} className="border-b border-gray-300">
                   {[...Array(columns.length)].map((_, j) => (
@@ -358,7 +429,7 @@ const ChatDataTable = <T extends any>({
                       return (
                         <TableRow
                           key={row.id}
-                          className="h-auto border-b transition-colors hover:bg-gray-100/80"
+                          className="min-h-6 border-b transition-colors hover:bg-gray-100/80"
                         >
                           {row.getVisibleCells().map((cell: any) => {
                             const { column } = cell
@@ -371,7 +442,7 @@ const ChatDataTable = <T extends any>({
                             return (
                               <TableCell
                                 key={cell.id}
-                                className="py-1.5 border-r border-gray-300 bg-background"
+                                className="py-2.5 hover:bg-accent align-top [&[data-pinned][data-last-col]]:border-border data-pinned:bg-background/90 truncate data-pinned:backdrop-blur-xs [&[data-pinned=left][data-last-col=left]]:border-r [&[data-pinned=right][data-last-col=right]]:border-l border-r border-gray-300"
                                 style={{ ...getPinningStyles(column) }}
                                 data-pinned={isPinned || undefined}
                                 data-last-col={
@@ -382,9 +453,7 @@ const ChatDataTable = <T extends any>({
                                     : undefined
                                 }
                               >
-                                <div className="line-clamp-2 w-full max-h-[40px]">
-                                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                                </div>
+                                {flexRender(cell.column.columnDef.cell, cell.getContext())}
                               </TableCell>
                             )
                           })}
@@ -399,11 +468,16 @@ const ChatDataTable = <T extends any>({
                       }).map((_, i) => (
                         <TableRow key={`filler-${i}`} className="border-b border-gray-300">
                           {[...Array(columns.length)].map((_, j) => (
-                            <TableCell
-                              key={j}
-                              className="py-4 min-h-[73px] border-r border-gray-300"
-                            >
-                              <Skeleton className="w-full h-4 bg-gray-100" />
+                            <TableCell key={j} className="py-4 border-r border-gray-300 align-top">
+                              <Skeleton
+                                className="w-full h-4 bg-accent"
+                                style={{
+                                  height: j < 2 ? '20px' : getRowHeightValue(rowHeight) + 'px',
+                                  WebkitBoxOrient: 'vertical',
+                                  display: '-webkit-box',
+                                  overflow: 'hidden',
+                                }}
+                              />
                             </TableCell>
                           ))}
                         </TableRow>
@@ -436,4 +510,4 @@ const ChatDataTable = <T extends any>({
   )
 }
 
-export default ChatDataTable
+export default MatrixDataTable
